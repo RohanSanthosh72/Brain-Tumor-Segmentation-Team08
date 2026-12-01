@@ -7,6 +7,3 @@ scipy>=1.10
 matplotlib>=3.7
 tqdm>=4.65
 ipython>=8.0
-
-# PyTorch is already installed in Google Colab.
-# For local execution, install it separately from pytorch.org.
