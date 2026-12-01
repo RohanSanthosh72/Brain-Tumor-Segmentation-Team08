@@ -1,0 +1,259 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+% Page Geometry and Formatting (CVPR 2-Column Specification)
+\usepackage[letterpaper,margin=0.7in,columnsep=0.2in]{geometry}
+\usepackage{times}
+\usepackage{epsfig}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage[breaklinks=true,letterpaper=true,colorlinks,citecolor=blue,linkcolor=blue,bookmarks=false]{hyperref}
+
+% Squeeze spacing slightly to meet 4-5 page limit cleanly
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{8pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt}{3pt}
+\setlength{\textfloatsep}{8pt plus 1pt minus 2pt}
+\setlength{\intextsep}{8pt plus 1pt minus 2pt}
+
+\begin{document}
+
+\title{\Large\bf Brain Tumor Segmentation from MRI Images Using Attention-Enhanced U-Net: A Comparative Study of Loss Functions}
+
+\author{Joanna Aldrin \quad Rohan Santhosh \quad Owais \quad Vishal\\
+Team 08, BITS F459 Computer Vision\\
+BITS Pilani, Dubai Campus\\
+{\tt\small \{f20230211, f20230138, f20240101, f20240196\}@dubai.bits-pilani.ac.in}
+}
+\date{}
+\maketitle
+
+\begin{abstract}
+Automated semantic segmentation of brain tumors from multi-parametric Magnetic Resonance Imaging (MRI) plays a critical role in neuro-oncology for diagnosis, surgical planning, and treatment monitoring \cite{ref1,ref2}. However, accurate delineation of the tumor sub-regions---Whole Tumor (WT), Tumor Core (TC), and Enhancing Tumor (ET)---remains challenging due to diffuse tissue boundaries, large differences in sub-region volume, and extreme class imbalance, since non-tumoral background voxels make up the vast majority of every scan \cite{ref1,ref3}. While Attention-Enhanced U-Nets improve spatial feature selection by suppressing irrelevant activations along skip connections \cite{ref4,ref5,ref6}, training behavior is strongly shaped by the choice of objective function \cite{ref3,ref7,ref8,ref9}. Prior brain tumor work typically contributes either a new architecture \cite{ref10,ref11} or a new loss introduced together with an architecture \cite{ref6}, which makes the isolated effect of the loss difficult to determine. In this paper, we propose a controlled comparative study of six loss function paradigms---Categorical Cross-Entropy ($\mathcal{L}_{CE}$), Soft Dice Loss ($\mathcal{L}_{Dice}$), Generalized Dice Loss ($\mathcal{L}_{GDL}$), Tversky Loss ($\mathcal{L}_{TL}$), Focal Tversky Loss ($\mathcal{L}_{FTL}$), and a Hybrid CE+Dice Compound Loss ($\mathcal{L}_{Hybrid}$)---on a single, fixed Attention U-Net \cite{ref4,ref12,ref13}. Using the Brain Tumor Segmentation (BraTS) 2021 benchmark \cite{ref14}, we will evaluate both volumetric overlap (Dice Similarity Coefficient, $DSC$) and surface distance (95th Percentile Hausdorff Distance, $HD_{95}$) \cite{ref2,ref14}, with the aim of providing practical guidance for selecting a loss function for imbalanced medical image segmentation.
+\end{abstract}
+
+\section{Introduction}
+Brain tumors, particularly high-grade and low-grade gliomas, are highly heterogeneous structures characterized by invasive spatial infiltration and complex tissue composition \cite{ref1,ref15}. In clinical workflows, multi-parametric MRI protocols combining native T1-weighted (T1), contrast-enhanced post-Gadolinium T1-weighted (T1Gd), T2-weighted (T2), and T2 Fluid Attenuated Inversion Recovery (T2-FLAIR) scans are acquired to highlight distinct physiological properties \cite{ref1,ref2}. Standard evaluation protocols divide these multi-channel scans into three nested target sub-regions: Whole Tumor (WT), Tumor Core (TC), and Enhancing Tumor (ET) \cite{ref1,ref14}.
+
+A major obstacle in training deep neural networks for multi-class brain tumor segmentation is extreme voxel-level class imbalance \cite{ref3,ref8,ref16}. Non-tumoral background parenchyma dominates the spatial volume, whereas minority regions---specifically the Enhancing Tumor---occupy a very small fraction of it \cite{ref1,ref3}. When trained with an unweighted Categorical Cross-Entropy loss, the abundant and easy background voxels contribute most of the gradient signal during backpropagation \cite{ref16,ref17}. Consequently, error signals from small targets are suppressed, and networks tend to under-predict minority classes \cite{ref3,ref6}.
+
+To address these limitations, deep learning research has advanced along two complementary axes: architectural refinement through attention mechanisms \cite{ref4,ref10,ref11,ref18,ref19} and objective function design \cite{ref3,ref6,ref9,ref12,ref13}. Attention-Enhanced U-Nets incorporate Additive Soft Attention Gates (AGs) into skip connections to filter out irrelevant activations before encoder features reach the decoder \cite{ref4,ref5}. Concurrently, specialized losses---region-overlap losses (Soft Dice, Generalized Dice) \cite{ref3,ref12} and asymmetric or focal losses (Tversky, Focal Tversky) \cite{ref6,ref13}---have been designed to balance precision and recall under extreme volume disparities \cite{ref6,ref8,ref13}.
+
+\subsection{Problem Statement}
+In automated multi-modal brain tumor segmentation, deep learning models degrade on small sub-regions (such as the Enhancing Tumor) because of extreme foreground--background class imbalance \cite{ref3,ref8,ref16}. Standard Categorical Cross-Entropy objectives are dominated by non-tumoral voxels, yielding weak gradient signals for minority structures and poor boundary delineation \cite{ref3,ref16,ref17}. While custom losses (Dice, Tversky, and Focal variants) have been proposed to address this \cite{ref6,ref12,ref13}, how these losses behave when paired with spatial attention gating has received little systematic study \cite{ref4,ref6,ref8}.
+
+\subsection{Research Gap}
+Architecture-focused brain tumor studies such as AResU-Net, MAU-Net, and ARU-Net \cite{ref10,ref11,ref20} contribute attention-based networks but are not designed to study the loss function, while Abraham and Khan \cite{ref6} introduce a loss together with an attention U-Net, so the observed gains cannot be attributed cleanly to either factor. Broad loss comparisons such as \cite{ref8,ref9} study many loss families across tasks, but we are not aware of a study that isolates distribution-based, region-overlap, asymmetric trade-off, focal, and compound losses on one fixed Attention U-Net across all three BraTS sub-regions \cite{ref1,ref14}.
+
+\subsection{Project Overview and Work Distribution}
+This project focuses on developing and evaluating deep learning-based approaches for brain tumor segmentation using MRI images from the BraTS 2021 dataset. The work involves preparing and preprocessing the dataset, implementing U-Net and Attention U-Net architectures, and investigating the effect of different loss functions on segmentation performance. The models will be evaluated using the Dice Similarity Coefficient (DSC) and 95th Percentile Hausdorff Distance (HD95) to assess segmentation accuracy and boundary quality across the Whole Tumor (WT), Tumor Core (TC), and Enhancing Tumor (ET) regions. The project responsibilities are divided among the team members, with Joanna Aldrin and Rohan Santhosh handling dataset preparation and Attention U-Net implementation, while Vishal and Owais are responsible for U-Net implementation and model evaluation.
+
+\section{Related Work}
+
+\subsection{Baseline Fully Convolutional \& Volumetric Networks}
+U-Net established the symmetric encoder--decoder with skip connections as the foundational design for biomedical image segmentation \cite{ref17,ref22,ref23}. Volumetric extensions such as 3D U-Net \cite{ref24} and V-Net \cite{ref12} replace 2D convolutions with 3D operations to preserve spatial continuity along the z-axis, and self-configuring U-Net pipelines remain strong baselines across medical segmentation benchmarks, including brain tumor segmentation \cite{ref21}. However, standard skip connections pass low-level feature maps directly to the decoder, including irrelevant background activations \cite{ref4,ref5}.
+
+\subsection{Attention-Enhanced U-Nets}
+To suppress irrelevant feature activations, Oktay et al.\ introduced the Attention U-Net, which inserts Additive Soft Attention Gates (AGs) into the skip connections \cite{ref4}. The gates use grid-based gating to produce attention coefficients specific to local image regions and can be trained end-to-end without extra supervision \cite{ref4,ref5}. Other attention modules recalibrate features along channel and spatial dimensions \cite{ref18,ref19}, while self-attention models long-range dependencies \cite{ref25,ref26}. For brain tumor segmentation, AResU-Net combines attention units with residual blocks and was evaluated on BraTS 2017 and 2018 \cite{ref20}; MAU-Net pairs spatial-channel (shuffle) attention in the encoder with a Transformer module at the bottleneck and reports results on BraTS 2019 and 2020 \cite{ref10}; and ARU-Net adds adaptive channel attention and triplet attention to a residual U-Net, evaluated on the BTMRII dataset \cite{ref11}. Table~\ref{tab:related_work} compares these models with the loss functions and datasets reported in the original papers.
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\caption{Selected architectures, the loss functions they were trained with (where the loss is part of the contribution or is stated in the original paper), and the datasets they were evaluated on.}
+\label{tab:related_work}
+\begin{tabular}{p{0.15\textwidth} p{0.16\textwidth} p{0.18\textwidth} p{0.14\textwidth} p{0.24\textwidth}}
+\toprule
+\textbf{Model / Framework} & \textbf{Loss Function} & \textbf{Attention / Context Mechanism} & \textbf{Dataset} & \textbf{Key Characteristics} \\
+\midrule
+U-Net \cite{ref17} & Weighted cross-entropy & None (plain skip connections) & ISBI EM / cell tracking & Symmetric encoder--decoder with skip connections. \\
+3D U-Net \cite{ref24} & Weighted softmax cross-entropy & None & Xenopus kidney & 3D convolutions learned from sparse annotation. \\
+V-Net \cite{ref12} & Dice loss & Residual connections & Prostate MRI & Differentiable Dice objective for volumetric data. \\
+Attention U-Net \cite{ref4} & Architecture-focused contribution & Additive attention gates & Abdominal CT & Suppresses irrelevant regions in skip features. \\
+Focal Tversky U-Net \cite{ref6} & Focal Tversky loss & Attention gates + deep supervision & BUS 2017, ISIC 2018 & Loss and architecture introduced together; 2D lesion datasets. \\
+MAU-Net \cite{ref10} & Architecture-focused contribution & Shuffle attention + Transformer bottleneck & BraTS 2019/2020 & Combines local spatial-channel and global self-attention. \\
+ARU-Net \cite{ref11} & Architecture-focused contribution & Residual blocks + channel and triplet attention & BTMRII & Residual-attention design; not evaluated on BraTS. \\
+TransUNet \cite{ref27} & Cross-entropy + Dice & Vision Transformer encoder & Synapse, ACDC & Hybrid CNN--Transformer encoder for global context. \\
+Swin UNETR \cite{ref28} & Soft Dice loss & Swin Transformer encoder & BraTS 2021 & Hierarchical transformer encoder for 3D brain tumor segmentation. \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Segmentation Loss Functions for Class Imbalance}
+To tackle class imbalance, Milletari et al.\ introduced a differentiable Dice-based loss in V-Net \cite{ref12}, building on the Dice coefficient \cite{ref29}. Sudre et al.\ proposed Generalized Dice Loss ($\mathcal{L}_{GDL}$), which weights each class by the inverse of its squared volume so that gradients are balanced across classes of very different sizes \cite{ref3}. Salehi et al.\ introduced the Tversky loss ($\mathcal{L}_{TL}$), whose parameters $\alpha$ and $\beta$ trade off false positives against false negatives \cite{ref13}, and Abraham and Khan extended it to the Focal Tversky Loss ($\mathcal{L}_{FTL}$) by adding a focal exponent $\gamma$, following the idea of focusing training on hard examples \cite{ref6,ref16}. Wong et al.\ combined a logarithmic Dice term with a weighted cross-entropy term for highly unbalanced object sizes \cite{ref30}, and Combo loss merges weighted cross-entropy with Dice \cite{ref7}. More recent work generalizes Dice- and cross-entropy-based losses into a unified focal framework \cite{ref9}, modulates the Dice loss per pixel to handle difficulty imbalance \cite{ref31}, and applies a focal-style regression loss to brain tumor segmentation on BraTS \cite{ref32}. Compound CE+Dice objectives combine the sensitivity of Dice to small structures with the smoother gradients of cross-entropy, and are the default objective of nnU-Net \cite{ref7,ref21,ref31}. Ma et al.\ compared a broad set of losses across several segmentation tasks \cite{ref8}.
+
+\subsection{Hybrid Vision Transformers and SOTA Baselines}
+Recent work explores hybrid Vision Transformer (ViT) architectures, such as TransUNet \cite{ref27}, UNETR \cite{ref33}, and Swin UNETR \cite{ref28}, which combine convolutional features with global self-attention \cite{ref26,ref27}. While competitive, these models generally have larger parameter counts and memory footprints than lightweight U-Net variants \cite{ref28,ref33}, and ViT-style encoders benefit from large-scale pretraining \cite{ref26}. Together with the continued strength of well-configured CNN pipelines \cite{ref21}, this motivates studying lightweight Attention U-Net backbones \cite{ref4}.
+
+\section{Proposed Method}
+
+\subsection{Overview}
+Our pipeline adopts a single, fixed Attention U-Net paired with a controlled loss function benchmark suite, in order to isolate the impact of loss dynamics on multi-parametric MRI brain tumor segmentation, as illustrated in Figure~\ref{fig:pipeline}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.68\textwidth]{figures/architecture.png}
+\caption{Architectural comparison between (a) baseline U-Net \cite{ref17} and (b) Attention U-Net \cite{ref4} showing multi-parametric MRI input modalities, contracting/expanding paths, Additive Soft Attention Gates along skip connections, and multi-class output segmentation masks.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Attention-Enhanced U-Net Architecture}
+The network is a symmetric u-shaped encoder--decoder with Additive Soft Attention Gates (AGs) along the skip connections \cite{ref4,ref5}. It operates on 2D axial slices of size $256\times256$ with the four MRI modalities stacked as input channels, and the encoder widths increase from 32 to 512 channels in the current implementation as in Figure~\ref{fig:pipeline}. At skip level $l$, feature maps $x^l$ from the encoder and a gating signal $g$ from the coarser decoder level are combined to compute spatial attention coefficients $\alpha_i^l \in [0, 1]$:
+\begin{equation}
+q_{1,i}^l = W_x^T x_i^l + W_g^T g_i + b_g
+\end{equation}
+\begin{equation}
+\alpha_i^l = \sigma\left(\psi^T \left(\text{ReLU}(q_{1,i}^l)\right) + b_\psi\right), \quad \hat{x}_i^l = x_i^l \cdot \alpha_i^l
+\end{equation}
+where $W_x, W_g, \psi$ are linear projections (implemented as $1\times1$ convolutions), $b_g, b_\psi$ are bias terms, and $\sigma$ is the sigmoid function \cite{ref4}. The gated features $\hat{x}^l$ are concatenated with the up-sampled decoder features, and a final $1\times1$ convolution with softmax produces multi-class probability maps, which are converted to the nested WT, TC, and ET regions at evaluation time.
+
+\subsection{Controlled Loss Function Formulations}
+Let $N$ be the number of voxels, $C$ the number of classes, $y_{i,c}\in\{0,1\}$ the one-hot ground truth, and $p_{i,c}\in[0,1]$ the predicted probability of class $c$ at voxel $i$. For the overlap-based losses below, the class index is omitted for readability: $p_i$ and $y_i$ refer to a single class, and the loss is averaged over the $C$ classes. We evaluate six objective function paradigms:
+
+\textbf{1. Categorical Cross-Entropy ($\mathcal{L}_{CE}$):}
+\begin{equation}
+\mathcal{L}_{CE} = -\frac{1}{N} \sum_{i=1}^{N} \sum_{c=1}^{C} y_{i,c} \log(p_{i,c})
+\end{equation}
+
+\textbf{2. Soft Dice Loss ($\mathcal{L}_{Dice}$)} \cite{ref12}:
+\begin{equation}
+\mathcal{L}_{Dice} = 1 - \frac{2 \sum_{i=1}^{N} p_i y_i + \epsilon}{\sum_{i=1}^{N} p_i^2 + \sum_{i=1}^{N} y_i^2 + \epsilon}
+\end{equation}
+
+\textbf{3. Generalized Dice Loss ($\mathcal{L}_{GDL}$)} \cite{ref3}:
+\begin{equation}
+\mathcal{L}_{GDL} = 1 - 2 \frac{\sum_{c=1}^{C} w_c \sum_{i=1}^{N} p_{i,c} y_{i,c}}{\sum_{c=1}^{C} w_c \sum_{i=1}^{N} (p_{i,c} + y_{i,c})}
+\end{equation}
+where $w_c = \frac{1}{\left(\sum_{i=1}^{N} y_{i,c}\right)^2}$.
+
+\textbf{4. Tversky Loss ($\mathcal{L}_{TL}$)} \cite{ref13}:
+\begin{equation}
+\mathcal{L}_{TL} = 1 - TI, \quad TI = \frac{\sum_{i=1}^{N} p_i y_i + \epsilon}{S_{TL} + \epsilon}
+\end{equation}
+where $S_{TL} = \sum_{i=1}^{N} p_i y_i + \alpha \sum_{i=1}^{N} p_i (1 - y_i) + \beta \sum_{i=1}^{N} (1 - p_i) y_i$, $TI$ is the Tversky Index, and $\alpha$ and $\beta$ weight false positives and false negatives, respectively. With $\alpha=\beta=0.5$ the Tversky Index reduces to the Dice coefficient.
+
+\textbf{5. Focal Tversky Loss ($\mathcal{L}_{FTL}$)} \cite{ref6}:
+\begin{equation}
+\mathcal{L}_{FTL} = (1 - TI)^{\frac{1}{\gamma}}
+\end{equation}
+
+\textbf{6. Hybrid Compound Loss ($\mathcal{L}_{Hybrid}$):}
+\begin{equation}
+\mathcal{L}_{Hybrid} = \lambda \mathcal{L}_{Dice} + (1 - \lambda) \mathcal{L}_{CE}
+\end{equation}
+
+\section{Experimental Plan}
+
+\subsection{Dataset and Preprocessing Protocols}
+The comparison will be run on the BraTS 2021 training set \cite{ref14}, which provides T1, T1Gd, T2, and T2-FLAIR scans with expert-annotated labels for the necrotic/non-enhancing core, peritumoral edema, and enhancing tumor \cite{ref1,ref14}. These labels are combined into the nested evaluation regions: WT (all three labels), TC (necrotic/non-enhancing core and enhancing tumor), and ET (enhancing tumor only) \cite{ref14}. The scans are distributed co-registered, resampled to $1\text{ mm}^3$ isotropic resolution, and skull-stripped \cite{ref2,ref14}. We will split the data at the patient level into 80\% training, 10\% validation, and 10\% test cases with a fixed random seed, using the same split for every loss function. Preprocessing includes per-modality z-score intensity normalization over brain voxels \cite{ref21}, cropping to the brain region, and padding of slices to $256\times256$. All runs use the same augmentations (random flipping, rotation $\pm 15^\circ$, and intensity scaling), following common practice \cite{ref21}.
+
+\subsection{Implementation Configuration}
+All model variants will be trained under identical hyperparameters, data order, and random seeds: Adam optimizer \cite{ref34} (learning rate $\eta = 10^{-3}$), cosine annealing schedule \cite{ref35}, weight decay $10^{-5}$, and 100 training epochs. This differs deliberately from the nnU-Net default (SGD with polynomial decay) \cite{ref21} so that all variants share one simple, fixed recipe. Loss parameters are fixed as: $\mathcal{L}_{Dice}$ ($\epsilon = 10^{-5}$), $\mathcal{L}_{TL}$ ($\alpha = 0.3, \beta = 0.7$, which penalizes false negatives more) \cite{ref13}, $\mathcal{L}_{FTL}$ ($\gamma = 4/3 \approx 1.33$) \cite{ref6}, and $\mathcal{L}_{Hybrid}$ ($\lambda = 0.5$, equal weighting as in nnU-Net) \cite{ref21}. Differences between losses will be tested with paired Wilcoxon signed-rank tests on per-case scores.
+
+\subsection{Evaluation Metrics}
+Segmentation performance across Whole Tumor (WT), Tumor Core (TC), and Enhancing Tumor (ET) will be reported using the Dice Similarity Coefficient \cite{ref29} and the 95th percentile Hausdorff distance, the two metrics used in the BraTS challenges \cite{ref2,ref14}:
+\begin{equation}
+DSC = \frac{2 \cdot TP}{2 \cdot TP + FP + FN}
+\end{equation}
+\begin{equation}
+HD_{95} = \max \left\{ \mathop{P_{95}}_{g \in \partial G} \min_{p \in \partial P} d(g, p), \; \mathop{P_{95}}_{p \in \partial P} \min_{g \in \partial G} d(g, p) \right\}
+\end{equation}
+where $TP$, $FP$, and $FN$ are voxel counts, $\partial G$ and $\partial P$ are the surface voxels of the ground truth and the prediction, $d(\cdot,\cdot)$ is the Euclidean distance in millimeters, and $P_{95}$ is the 95th percentile. Predictions from the 2D network are stacked back into 3D volumes before both metrics are computed per case. Table~\ref{tab:schedule} gives the eight-week work plan.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Work plan schedule for experimental setup, model training, and manuscript completion.}
+\label{tab:schedule}
+\begin{tabular}{c p{\dimexpr\linewidth-2.5em\relax}}
+\toprule
+\textbf{Week} & \textbf{Work Phase} \\
+\midrule
+1 & BraTS 2021 dataset acquisition, volume preprocessing, and split verification. \\
+2 & Implementation and verification of baseline Attention U-Net model. \\
+3 & Implementation of loss functions ($\mathcal{L}_{CE}, \mathcal{L}_{Dice}, \mathcal{L}_{GDL}, \mathcal{L}_{TL}, \mathcal{L}_{FTL}, \mathcal{L}_{Hybrid}$). \\
+4 & Model training under controlled conditions across all 6 loss functions. \\
+5 & Quantitative evaluation: DSC and $HD_{95}$ metrics on test set. \\
+6 & Qualitative boundary visual analysis and volumetric slice rendering. \\
+7 & Ablation study, statistical significance testing, and draft preparation. \\
+8 & Final manuscript review and submission preparation. \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begingroup
+\small
+\begin{thebibliography}{99}
+\bibitem{ref1}
+B. H. Menze et al., ``The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS),'' \textit{IEEE Trans. Med. Imaging}, vol. 34, no. 10, pp. 1993--2024, 2015.
+\bibitem{ref2}
+S. Bakas et al., ``Identifying the best machine learning algorithms for brain tumor segmentation, progression assessment, and overall survival prediction in the BRATS challenge,'' arXiv:1811.02629, 2018.
+\bibitem{ref3}
+C. H. Sudre, W. Li, T. Vercauteren, S. Ourselin, and M. J. Cardoso, ``Generalised Dice overlap as a deep learning loss function for highly unbalanced segmentations,'' in \textit{Proc. DLMIA}, 2017, pp. 240--248.
+\bibitem{ref4}
+O. Oktay et al., ``Attention U-Net: Learning where to look for the pancreas,'' in \textit{Proc. MIDL}, 2018, arXiv:1804.03999.
+\bibitem{ref5}
+J. Schlemper et al., ``Attention gated networks: Learning to leverage salient regions in medical images,'' \textit{Med. Image Anal.}, vol. 53, pp. 197--207, 2019.
+\bibitem{ref6}
+N. Abraham and N. M. Khan, ``A novel focal Tversky loss function with improved Attention U-Net for lesion segmentation,'' in \textit{Proc. IEEE ISBI}, 2019, pp. 683--687.
+\bibitem{ref7}
+S. A. Taghanaki et al., ``Combo loss: Handling input and output imbalance in multi-organ segmentation,'' \textit{Comput. Med. Imaging Graph.}, vol. 75, pp. 24--33, 2019.
+\bibitem{ref8}
+J. Ma et al., ``Loss odyssey in medical image segmentation,'' \textit{Med. Image Anal.}, vol. 71, p. 102035, 2021.
+\bibitem{ref9}
+M. Yeung, E. Sala, C.-B. Sch\"onlieb, and L. Rundo, ``Unified Focal loss: Generalising Dice and cross entropy-based losses to handle class imbalanced medical image segmentation,'' \textit{Comput. Med. Imaging Graph.}, vol. 95, p. 102026, 2022.
+\bibitem{ref10}
+Y. Zhang, Y. Han, and J. Zhang, ``MAU-Net: Mixed attention U-Net for MRI brain tumor segmentation,'' \textit{Math. Biosci. Eng.}, vol. 20, no. 12, pp. 20510--20527, 2023.
+\bibitem{ref11}
+E. Özbay and F. A. Özbay, ``Automated brain tumor MRI segmentation using ARU-Net with residual-attention modules,'' \textit{Diagnostics}, vol. 15, no. 18, p. 2326, 2025.
+\bibitem{ref12}
+F. Milletari, N. Navab, and S.-A. Ahmadi, ``V-Net: Fully convolutional neural networks for volumetric medical image segmentation,'' in \textit{Proc. 3DV}, 2016, pp. 565--571.
+\bibitem{ref13}
+S. S. M. Salehi, D. Erdogmus, and A. Gholipour, ``Tversky loss function for image segmentation using 3D fully convolutional deep networks,'' in \textit{Proc. MLMI}, 2017, pp. 379--387.
+\bibitem{ref14}
+U. Baid et al., ``The RSNA-ASNR-MICCAI BraTS 2021 benchmark on brain tumor segmentation and radiogenomic classification,'' arXiv:2107.02314, 2021.
+\bibitem{ref15}
+S. Bakas et al., ``Advancing The Cancer Genome Atlas glioma MRI collections with expert segmentation labels and radiomic features,'' \textit{Sci. Data}, vol. 4, p. 170117, 2017.
+\bibitem{ref16}
+T.-Y. Lin, P. Goyal, R. Girshick, K. He, and P. Doll\'ar, ``Focal loss for dense object detection,'' in \textit{Proc. IEEE ICCV}, 2017, pp. 2980--2988.
+\bibitem{ref17}
+O. Ronneberger, P. Fischer, and T. Brox, ``U-Net: Convolutional networks for biomedical image segmentation,'' in \textit{Proc. MICCAI}, 2015, pp. 234--241.
+\bibitem{ref18}
+S. Woo, J. Park, J.-Y. Lee, and I. S. Kweon, ``CBAM: Convolutional block attention module,'' in \textit{Proc. ECCV}, 2018, pp. 3--19.
+\bibitem{ref19}
+J. Hu, L. Shen, and G. Sun, ``Squeeze-and-excitation networks,'' in \textit{Proc. CVPR}, 2018, pp. 7132--7141.
+\bibitem{ref20}
+J. Zhang, X. Lv, H. Zhang, and B. Liu, ``AResU-Net: Attention residual U-Net for brain tumor segmentation,'' \textit{Symmetry}, vol. 12, no. 5, p. 721, 2020.
+\bibitem{ref21}
+F. Isensee, P. F. Jaeger, S. A. A. Kohl, J. Petersen, and K. H. Maier-Hein, ``nnU-Net: A self-configuring method for deep learning-based biomedical image segmentation,'' \textit{Nat. Methods}, vol. 18, no. 2, pp. 203--211, 2021.
+\bibitem{ref22}
+J. Long, E. Shelhamer, and T. Darrell, ``Fully convolutional networks for semantic segmentation,'' in \textit{Proc. CVPR}, 2015, pp. 3431--3440.
+\bibitem{ref23}
+Z. Zhou, M. M. R. Siddiquee, N. Tajbakhsh, and J. Liang, ``UNet++: A nested U-Net architecture for medical image segmentation,'' in \textit{Proc. DLMIA}, 2018, pp. 3--11.
+\bibitem{ref24}
+Ö. Çiçek, A. Abdulkadir, S. S. Lienkamp, T. Brox, and O. Ronneberger, ``3D U-Net: Learning dense volumetric segmentation from sparse annotation,'' in \textit{Proc. MICCAI}, 2016, pp. 424--432.
+\bibitem{ref25}
+A. Vaswani et al., ``Attention is all you need,'' in \textit{Proc. NeurIPS}, 2017, pp. 5998--6008.
+\bibitem{ref26}
+A. Dosovitskiy et al., ``An image is worth 16x16 words: Transformers for image recognition at scale,'' in \textit{Proc. ICLR}, 2021.
+\bibitem{ref27}
+J. Chen et al., ``TransUNet: Transformers make strong encoders for medical image segmentation,'' arXiv:2102.04306, 2021.
+\bibitem{ref28}
+A. Hatamizadeh et al., ``Swin UNETR: Swin transformers for semantic segmentation of brain tumors in MRI images,'' in \textit{Brainlesion (BrainLes 2021)}, 2022, pp. 272--284.
+\bibitem{ref29}
+L. R. Dice, ``Measures of the amount of ecologic association between species,'' \textit{Ecology}, vol. 26, no. 3, pp. 297--302, 1945.
+\bibitem{ref30}
+K. C. L. Wong, M. Moradi, H. Tang, and T. Syeda-Mahmood, ``3D segmentation with exponential logarithmic loss for highly unbalanced object sizes,'' in \textit{Proc. MICCAI}, 2018, pp. 612--619.
+\bibitem{ref31}
+S. M. Hosseini, ``Pixel-wise modulated Dice loss for medical image segmentation,'' arXiv:2506.15744, 2025.
+\bibitem{ref32}
+T. Dang, H. H. Nguyen, and A. Tiulpin, ``SiNGR: Brain tumor segmentation via signed normalized geodesic transform regression,'' in \textit{Proc. MICCAI}, LNCS vol. 15009, 2024.
+\bibitem{ref33}
+A. Hatamizadeh et al., ``UNETR: Transformers for 3D medical image segmentation,'' in \textit{Proc. IEEE WACV}, 2022, pp. 574--584.
+\bibitem{ref34}
+D. P. Kingma and J. Ba, ``Adam: A method for stochastic optimization,'' in \textit{Proc. ICLR}, 2015.
+\bibitem{ref35}
+I. Loshchilov and F. Hutter, ``SGDR: Stochastic gradient descent with warm restarts,'' in \textit{Proc. ICLR}, 2017.
+\end{thebibliography}
+\endgroup
+
+\end{document}
