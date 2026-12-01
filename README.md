@@ -5,6 +5,7 @@ Computer Vision Project
 **Course:** BITS F459 – Computer Vision  
 **Team:** 08  
 **Institution:** BITS Pilani, Dubai Campus
+**Team Member:** Rohan,Joanna,Owais,Vishal
 
 ## Project Overview
 
